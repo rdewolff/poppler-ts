@@ -1,0 +1,37 @@
+{
+  "name": "poppler-ts",
+  "version": "0.0.0",
+  "description": "Dependency-free TypeScript PDF renderer focused on PDF → images.",
+  "type": "module",
+  "license": "GPL-2.0-or-later",
+  "author": "rdewolff",
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:rdewolff/poppler-ts.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    },
+    "./web": {
+      "types": "./dist/web/index.d.ts",
+      "default": "./dist/web/index.js"
+    }
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3"
+  }
+}
