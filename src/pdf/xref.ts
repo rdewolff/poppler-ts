@@ -12,13 +12,50 @@ export type XrefEntry =
 export type XrefResult = { xref: Map<number, XrefEntry>; trailer: PdfDict };
 
 export function parseXref(bytes: Uint8Array, startXrefOffset: number): XrefResult {
-  const lex = new PdfLexer(bytes, startXrefOffset);
+  // Follow /Prev chain and merge older xref sections.
+  const merged = new Map<number, XrefEntry>();
+  let trailer: PdfDict | null = null;
+
+  let offset: number | null = startXrefOffset;
+  const seen = new Set<number>();
+
+  while (offset !== null) {
+    if (seen.has(offset)) throw new PopplerError("invalid_pdf", "XRef /Prev loop detected");
+    seen.add(offset);
+
+    const section = parseXrefSection(bytes, offset);
+    if (!trailer) trailer = section.trailer; // keep latest trailer
+
+    // Merge: latest wins, so only set entries not already present.
+    for (const [obj, entry] of section.xref) {
+      if (!merged.has(obj)) merged.set(obj, entry);
+    }
+
+    // Hybrid-reference: xref table trailer can point to an xref stream via /XRefStm.
+    const xrefStmObj = section.trailer.get("XRefStm");
+    if (typeof xrefStmObj === "number" && Number.isFinite(xrefStmObj) && xrefStmObj > 0) {
+      const xrefStmSection = parseXrefSection(bytes, xrefStmObj | 0);
+      for (const [obj, entry] of xrefStmSection.xref) {
+        if (!merged.has(obj)) merged.set(obj, entry);
+      }
+    }
+
+    const prevObj = section.trailer.get("Prev");
+    offset = typeof prevObj === "number" && Number.isFinite(prevObj) && prevObj > 0 ? (prevObj | 0) : null;
+  }
+
+  if (!trailer) throw new PopplerError("invalid_pdf", "Missing xref");
+  return { xref: merged, trailer };
+}
+
+function parseXrefSection(bytes: Uint8Array, startOffset: number): XrefResult {
+  const lex = new PdfLexer(bytes, startOffset);
   const first = lex.next();
   if (first.type === "keyword" && first.value === "xref") {
     return parseXrefTable(bytes, lex);
   }
   // xref stream: startxref points at an indirect object
-  const { value } = parseIndirectObjectAt(bytes, startXrefOffset);
+  const { value } = parseIndirectObjectAt(bytes, startOffset);
   if (!isStream(value)) throw new PopplerError("invalid_pdf", "startxref did not point to xref table or xref stream");
   return parseXrefStream(bytes, value);
 }
@@ -137,4 +174,3 @@ export function getTrailerRef(trailer: PdfDict, key: string): PdfRef {
   if (!isRef(v)) throw new PopplerError("invalid_pdf", `Trailer missing /${key}`);
   return v;
 }
-

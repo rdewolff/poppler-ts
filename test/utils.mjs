@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import zlib from "node:zlib";
 
 export function ascii(s) {
   return Buffer.from(s, "binary");
@@ -69,7 +70,31 @@ export function buildXrefTablePdf({ pages }) {
   return Buffer.from(out, "binary");
 }
 
-export function buildXrefStreamPdf({ mediaBox = [0, 0, 200, 100], rotate } = {}) {
+export function buildIncrementalXrefTablePdf({ pages }) {
+  const base = buildXrefTablePdf({ pages });
+  const s = base.toString("binary");
+  const m = s.match(/startxref\n(\d+)\n%%EOF\n?$/);
+  assert.ok(m, "base PDF missing startxref");
+  const prev = Number(m[1]);
+  assert.ok(Number.isFinite(prev));
+
+  // Determine /Size from the base xref section: it's the first xref "0 N".
+  const sizeMatch = s.match(/xref\n0\s+(\d+)\n/);
+  assert.ok(sizeMatch, "base PDF missing xref size");
+  const size = Number(sizeMatch[1]);
+  assert.ok(Number.isFinite(size));
+
+  let out = s;
+  const newXrefOffset = Buffer.byteLength(out, "binary");
+  out += "xref\n";
+  out += "0 1\n";
+  out += "0000000000 65535 f \n";
+  out += `trailer\n<< /Size ${size} /Root 1 0 R /Prev ${prev} >>\n`;
+  out += `startxref\n${newXrefOffset}\n%%EOF\n`;
+  return Buffer.from(out, "binary");
+}
+
+export function buildXrefStreamPdf({ mediaBox = [0, 0, 200, 100], rotate, flate = true } = {}) {
   // Minimal PDF with xref stream as the only xref.
   const objects = new Map();
   const addObj = (n, body) => {
@@ -108,12 +133,13 @@ export function buildXrefStreamPdf({ mediaBox = [0, 0, 200, 100], rotate } = {})
   for (const n of [1, 2, 3, 4]) writeEntry(n, 1, offsets.get(n), 0);
   writeEntry(5, 1, xrefOffset, 0);
 
-  const xrefDict = `<< /Type /XRef /Size ${size} /Root 1 0 R /W [${W.join(" ")}] /Length ${xrefData.length} >>`;
+  const streamData = flate ? zlib.deflateSync(xrefData) : xrefData;
+  const xrefDict = `<< /Type /XRef /Size ${size} /Root 1 0 R /W [${W.join(" ")}] ${flate ? "/Filter /FlateDecode " : ""}/Length ${streamData.length} >>`;
   const xrefObj =
     `${xrefObjNum} 0 obj\n` +
     `${xrefDict}\n` +
     `stream\n` +
-    xrefData.toString("binary") +
+    streamData.toString("binary") +
     `\nendstream\nendobj\n`;
 
   out += xrefObj;
@@ -141,4 +167,3 @@ export function parsePngIhdr(pngBytes) {
   }
   throw new Error("IHDR not found");
 }
-
