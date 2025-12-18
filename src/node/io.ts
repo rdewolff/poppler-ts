@@ -1,4 +1,5 @@
-import { Document, type LoadOptions } from "../document.js";
+import { Document } from "../document.js";
+import type { LoadOptions } from "../types.js";
 
 // Minimal module typings are provided in src/node-shims.d.ts (no @types/node dependency).
 import { readFile, writeFile as writeFileNode } from "node:fs/promises";

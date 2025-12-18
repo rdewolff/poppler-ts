@@ -7,7 +7,7 @@ export class Document {
   static async load(data: ArrayBuffer | Uint8Array, options?: LoadOptions): Promise<Document> {
     options?.signal?.throwIfAborted();
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-    const pdf = PdfDocument.parse(bytes, { signal: options?.signal });
+    const pdf = PdfDocument.parse(bytes, options?.signal ? { signal: options.signal } : undefined);
     return new Document(pdf);
   }
 
@@ -63,4 +63,3 @@ export class Document {
     if (this.#closed) throw new PopplerError("internal", "Document is closed");
   }
 }
-

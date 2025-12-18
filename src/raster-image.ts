@@ -82,7 +82,8 @@ export class RasterImage {
     if (typeof ImageData === "undefined") {
       throw new Error("ImageData is not available in this environment");
     }
-    return new ImageData(new Uint8ClampedArray(rgba.data.buffer, rgba.data.byteOffset, rgba.data.byteLength), rgba.width, rgba.height);
+    const img = new ImageData(rgba.width, rgba.height);
+    img.data.set(rgba.data);
+    return img;
   }
 }
-
