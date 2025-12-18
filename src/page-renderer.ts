@@ -52,6 +52,9 @@ export class PageRenderer {
 
     const doc = page._getDocument()._getPdf();
     const rect = doc.getPageRect(page.index, options?.box ?? "crop");
+    const baseRotate = doc.getPageRotation(page.index);
+    const extraRotate = options?.rotate ?? 0;
+    const rotate = (((baseRotate + extraRotate) % 360) + 360) % 360;
 
     const dpiX = options?.dpiX ?? options?.dpi ?? 72;
     const dpiY = options?.dpiY ?? options?.dpi ?? 72;
@@ -59,8 +62,9 @@ export class PageRenderer {
     const scaleX = dpiX / 72;
     const scaleY = dpiY / 72;
 
-    const baseWidth = Math.max(1, Math.round(rect.width * scaleX));
-    const baseHeight = Math.max(1, Math.round(rect.height * scaleY));
+    let baseWidth = Math.max(1, Math.round(rect.width * scaleX));
+    let baseHeight = Math.max(1, Math.round(rect.height * scaleY));
+    if (rotate === 90 || rotate === 270) [baseWidth, baseHeight] = [baseHeight, baseWidth];
 
     const crop = options?.crop;
     const width = crop ? Math.max(1, Math.round(crop.width)) : baseWidth;
@@ -146,4 +150,3 @@ function fillBackground(data: Uint8Array, bytesPerRow: number, width: number, he
     data.fill(bit ? 0xff : 0x00);
   }
 }
-
