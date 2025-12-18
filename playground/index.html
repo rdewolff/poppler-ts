@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>poppler-ts playground</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #0b0c10;
+        --panel: #111318;
+        --border: #2a2f3a;
+        --text: #e8eaf0;
+        --muted: #aab1c2;
+        --accent: #78a6ff;
+      }
+      body {
+        margin: 0;
+        font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      header {
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+      }
+      header h1 {
+        font-size: 16px;
+        margin: 0;
+      }
+      header .hint {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .wrap {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 12px;
+        padding: 12px;
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+      }
+      .panel h2 {
+        margin: 0 0 10px 0;
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      label {
+        display: grid;
+        gap: 6px;
+        margin: 10px 0;
+      }
+      input,
+      select,
+      button,
+      textarea {
+        font: inherit;
+      }
+      input[type="number"],
+      input[type="text"],
+      select,
+      textarea {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #0e1016;
+        color: var(--text);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      button {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #141a24;
+        color: var(--text);
+        cursor: pointer;
+      }
+      button.primary {
+        border-color: color-mix(in oklab, var(--accent), var(--border) 50%);
+        background: color-mix(in oklab, var(--accent), #111 82%);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 10px;
+        white-space: pre-wrap;
+      }
+      .viewer {
+        display: grid;
+        gap: 12px;
+      }
+      .canvas-wrap {
+        background: #0b0c10;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px;
+        overflow: auto;
+      }
+      canvas {
+        display: block;
+        background: #000;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      a.download {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .error {
+        color: #ffb4b4;
+        white-space: pre-wrap;
+        font-size: 12px;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>poppler-ts playground</h1>
+      <div class="hint">Loads a PDF and renders a page (currently: background + correct sizing).</div>
+    </header>
+
+    <div class="wrap">
+      <section class="panel">
+        <h2>Input</h2>
+
+        <label>
+          <div>PDF file</div>
+          <input id="file" type="file" accept="application/pdf" />
+        </label>
+
+        <label>
+          <div>Or URL</div>
+          <div class="row">
+            <input id="url" type="text" placeholder="https://example.com/file.pdf" />
+            <button id="loadUrl">Load URL</button>
+          </div>
+        </label>
+
+        <h2>Render</h2>
+
+        <div class="row">
+          <label>
+            <div>Page</div>
+            <input id="page" type="number" min="0" value="0" />
+          </label>
+          <label>
+            <div>DPI</div>
+            <input id="dpi" type="number" min="1" value="144" />
+          </label>
+        </div>
+
+        <div class="row">
+          <label>
+            <div>Box</div>
+            <select id="box">
+              <option value="crop">crop</option>
+              <option value="media">media</option>
+              <option value="bleed">bleed</option>
+              <option value="trim">trim</option>
+              <option value="art">art</option>
+            </select>
+          </label>
+          <label>
+            <div>Extra rotate</div>
+            <select id="rotate">
+              <option value="0">0</option>
+              <option value="90">90</option>
+              <option value="180">180</option>
+              <option value="270">270</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="row">
+          <label>
+            <div>Format</div>
+            <select id="format">
+              <option value="rgba32">rgba32</option>
+              <option value="rgb24">rgb24</option>
+              <option value="gray8">gray8</option>
+              <option value="mono1">mono1</option>
+            </select>
+          </label>
+          <label>
+            <div>Background (ARGB hex)</div>
+            <input id="bg" type="text" value="FFFFFFFF" />
+          </label>
+        </div>
+
+        <button id="render" class="primary" disabled>Render</button>
+
+        <div id="meta" class="meta"></div>
+        <div id="err" class="error"></div>
+      </section>
+
+      <section class="viewer">
+        <div class="panel">
+          <h2>Output</h2>
+          <div class="actions">
+            <button id="downloadPng" disabled>Download PNG</button>
+            <button id="downloadPpm" disabled>Download PPM</button>
+            <a id="lastDownload" class="download" href="#" download style="display: none">last download</a>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="canvas" width="1" height="1"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./main.mjs"></script>
+  </body>
+</html>
+
